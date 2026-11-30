@@ -23,6 +23,7 @@ services:
       DB_USERNAME: ${MYSQL_USER}
       DB_PASSWORD: ${MYSQL_PASSWORD}
       SERVER_PORT: ${SERVER_PORT:-8081}
+      IMPORT_MAX_FILE_SIZE: ${IMPORT_MAX_FILE_SIZE:-100MB}
     ports: ["8080:${SERVER_PORT:-8081}"]
     depends_on:
       mysql:

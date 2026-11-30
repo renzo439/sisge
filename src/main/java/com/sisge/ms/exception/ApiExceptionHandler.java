@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 @RestControllerAdvice public class ApiExceptionHandler {
@@ -17,6 +18,9 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
  }
  @ExceptionHandler(HttpMediaTypeNotSupportedException.class) ResponseEntity<?> unsupportedMediaType(HttpMediaTypeNotSupportedException e){
   return response(HttpStatus.UNSUPPORTED_MEDIA_TYPE,"Content-Type must be multipart/form-data",List.of());
+ }
+ @ExceptionHandler(MaxUploadSizeExceededException.class) ResponseEntity<?> uploadTooLarge(MaxUploadSizeExceededException e){
+  return response(HttpStatus.PAYLOAD_TOO_LARGE,"File is too large",List.of());
  }
  @ExceptionHandler(MultipartException.class) ResponseEntity<?> malformedMultipart(MultipartException e){
   return response(HttpStatus.BAD_REQUEST,"Malformed multipart request",List.of());
