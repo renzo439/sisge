@@ -130,7 +130,7 @@ class ImportacionServiceTests {
                 new UsernamePasswordAuthenticationToken(user, null, List.of()));
         ImportacionReemplazante row = new ImportacionReemplazante();
         row.setFilaOrigen(42);
-        row.setErrores("periodo:INVALID_RANGE;cuil:INVALID");
+        row.setErrores("periodo:INVALID_RANGE");
         ExcelImportParser.HistoricalRow historicalRow =
                 new ExcelImportParser.HistoricalRow("Calilegua", "6118", row);
 
@@ -145,7 +145,7 @@ class ImportacionServiceTests {
         ApiException exception = assertThrows(ApiException.class,
                 () -> service.migrateConsolidatedHistorical(file));
 
-        assertEquals(List.of(Map.of("fila", 42, "errores", List.of("periodo:INVALID_RANGE", "cuil:INVALID"))),
+        assertEquals(List.of(Map.of("fila", 42, "errores", List.of("periodo:INVALID_RANGE"))),
                 exception.details());
     }
 }

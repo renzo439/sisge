@@ -299,9 +299,6 @@ public class ExcelImportParser {
         if (replacement.getReemplazante() == null || replacement.getReemplazante().isBlank()) {
             errors.add("reemplazante:REQUIRED");
         }
-        if (!validCuil(replacement.getCuil())) {
-            errors.add("cuil:INVALID");
-        }
         if (replacement.getPeriodoDesde() == null || replacement.getPeriodoHasta() == null) {
             errors.add("periodo:INVALID_DATE");
         } else if (replacement.getPeriodoDesde().isAfter(replacement.getPeriodoHasta())) {
@@ -315,28 +312,6 @@ public class ExcelImportParser {
             errors.add("cantidadDias:INVALID");
         }
         return String.join(";", errors);
-    }
-
-    private static boolean validCuil(String value) {
-        if (value == null) {
-            return false;
-        }
-        String cuil = value.replaceAll("\\D", "");
-        if (!cuil.matches("\\d{11}")) {
-            return false;
-        }
-        int[] weights = {5, 4, 3, 2, 7, 6, 5, 4, 3, 2};
-        int total = 0;
-        for (int index = 0; index < 10; index++) {
-            total += (cuil.charAt(index) - '0') * weights[index];
-        }
-        int check = 11 - (total % 11);
-        if (check == 11) {
-            check = 0;
-        } else if (check == 10) {
-            check = 9;
-        }
-        return check == cuil.charAt(10) - '0';
     }
 
     private record ParsedRow(String hospital, String udeo, ImportacionReemplazante reemplazante) {
