@@ -145,6 +145,29 @@ La autorización se aplica siempre en el backend y se recarga desde la base en c
 
 Los permisos de acceso por sección son `REEMPLAZANTES_VER`, `DASHBOARD_VER`, `LEGAJOS_VER` y `AUDITORIA_VER`. Un `*_VER` habilita la sección; las acciones dentro de cada módulo requieren permisos adicionales propios (por ejemplo `REEMPLAZANTES_IMPORTAR` o los `IMPORTACIONES_*`). Están cargados en `database/02-reference-data.sql` para instalaciones nuevas y en `database/11-section-view-permissions.sql` para bases existentes; `ADMIN_GENERAL` los recibe todos.
 
+## Dashboard de reemplazos
+
+`GET /api/v1/dashboard/reemplazos` requiere `DASHBOARD_VER`.
+
+Parámetros:
+
+- `organizacionId`: opcional para global, requerido para no global.
+- `desde`, `hasta`: opcionales, formato `YYYY-MM-DD`, filtran por `fecha_cierre`.
+
+Respuesta:
+
+```json
+{
+  "organizacionId": 10,
+  "total": 120,
+  "porAnio": [{ "label": "2026", "total": 120 }],
+  "porHospital": [{ "label": "Hospital (6118)", "total": 120 }],
+  "porFuncion": [{ "label": "Enfermería", "total": 80 }],
+  "porTipoLicencia": [{ "label": "Médica", "total": 70 }],
+  "porFechaCarga": [{ "label": "2026-11-16", "total": 120 }]
+}
+```
+
 ## Documentación de la API (Swagger)
 
 La API se documenta automáticamente con springdoc-openapi. Con la aplicación en ejecución:
