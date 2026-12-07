@@ -77,6 +77,9 @@ docker compose up -d
     mysql -u root -p sisge < database\08-historical-hospital-raw.sql
     mysql -u root -p sisge < database\09-historical-dni.sql
     mysql -u root -p sisge < database\10-usuario-username.sql
+    mysql -u root -p sisge < database\11-section-view-permissions.sql
+    mysql -u root -p sisge < database\12-concursos.sql
+    mysql -u root -p sisge < database\13-concursos-estado-amplio.sql
    ```
 
 3. Para reemplazar algún valor de `.env` solo durante la sesión actual de PowerShell, defina las variables de entorno:
@@ -371,6 +374,21 @@ GET /api/v1/personas?organizacionId={id}&q={texto}
 ```
 
 Los permisos requeridos son `PERSONAL_IMPORTAR`, `PERSONAL_REVISAR`, `PERSONAL_APROBAR` y `PERSONAL_VER`. La validación, aprobación y consolidación requieren el permiso global `PERSONAL_APROBAR`.
+
+## Concursos / Vacantes
+
+El módulo de concursos importa `Nominado_R.xlsx` (hoja `Hoja1`, título en la fila 1 y encabezados en la fila 2) a la tabla `concursos`. Las filas donde `Escalafon` está vacío y `Num` tiene valor se interpretan como cabeceras de repartición y su código/nombre se propaga a las vacantes siguientes hasta una fila vacía o una nueva repartición.
+
+La importación es idempotente: cada fila se identifica con una clave estable derivada de la repartición y los datos del cargo. Reimportar el Excel actualiza solo los campos base y conserva los datos extras cargados manualmente (`categoriaVacante`, `agrupamiento`, `unidadOrganizacionOrigen`, `categoriaSolicitada`, `ganador`, `cuilExtra`, `numeroExpediente`).
+
+```text
+POST  /api/concursos/importar-excel        multipart/form-data, parte file
+GET   /api/concursos?reparticion=&escalafon=&q=&page=&size=
+GET   /api/concursos/{id}
+PATCH /api/concursos/{id}/datos-extras
+```
+
+`q` busca de forma parcial por nombre limpio, apellido y nombre original, número de expediente o estado. El nombre `VACANTE De ...` se normaliza a `nombreLimpio` y se marca con `esVacante`/`etiquetaVacante` para permitir búsquedas sin escribir `VACANTE De`. El `PATCH` de datos extras es parcial: un campo omitido o `null` conserva su valor y una cadena vacía lo limpia.
 
 ## Estructura del código
 
