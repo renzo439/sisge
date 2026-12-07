@@ -125,6 +125,22 @@ public class UserService {
                 role == null ? null : role.getNombre());
     }
 
+    @Transactional
+    public UserDtos.PasswordReset resetPassword(Long usuarioId, UserDtos.PasswordChange request) {
+        CurrentUser.get().requireGlobal(USER_MANAGEMENT);
+        Usuario user = users.findById(usuarioId)
+                .orElseThrow(() -> ApiException.notFound("User not found"));
+        String password = request.password();
+        boolean manualPassword = password != null && !password.isBlank();
+        if (manualPassword && password.length() < 8) {
+            throw ApiException.bad("Password must have at least 8 characters");
+        }
+        String effectivePassword = manualPassword ? password : temporaryPassword();
+        user.changePassword(passwordEncoder.encode(effectivePassword));
+        users.save(user);
+        return new UserDtos.PasswordReset(user.getId(), user.getUsername(), user.getEmail(), effectivePassword);
+    }
+
     @Transactional(readOnly = true)
     public List<UserDtos.Membership> listForOrganization(Long organizationId) {
         CurrentUser.get().requireForOrganization(organizationId, USER_MANAGEMENT);

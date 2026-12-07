@@ -4,6 +4,7 @@ import com.sisge.ms.dto.concurso.ConcursoDtos;
 import com.sisge.ms.entity.Concurso;
 import com.sisge.ms.exception.ApiException;
 import com.sisge.ms.repository.ConcursoRepository;
+import com.sisge.ms.security.CurrentUser;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -37,6 +38,7 @@ public class ConcursoService {
      */
     @Transactional
     public ConcursoDtos.ResumenImportacion importar(MultipartFile file) {
+        CurrentUser.get().requireGlobal("CONCURSOS_IMPORTAR");
         validateUpload(file);
         ConcursoExcelParser.ParseResult parsed;
         try {
@@ -75,6 +77,7 @@ public class ConcursoService {
 
     @Transactional(readOnly = true)
     public Page<ConcursoDtos.Concurso> listar(String reparticion, String escalafon, String apellidoNombre, String q, Pageable pageable) {
+        CurrentUser.get().requireGlobal("CONCURSOS_VER");
         Specification<Concurso> specification = (root, query, builder) -> builder.conjunction();
         if (hasText(reparticion)) {
             String like = like(reparticion);
@@ -106,12 +109,14 @@ public class ConcursoService {
 
     @Transactional(readOnly = true)
     public ConcursoDtos.Concurso obtener(Long id) {
+        CurrentUser.get().requireGlobal("CONCURSOS_VER");
         return toDto(find(id));
     }
 
     /** Actualiza solo los datos extras; los campos {@code null} conservan el valor previo. */
     @Transactional
     public ConcursoDtos.Concurso actualizarExtras(Long id, ConcursoDtos.ExtrasUpdate update) {
+        CurrentUser.get().requireGlobal("CONCURSOS_EDITAR");
         Concurso concurso = find(id);
         if (update.categoriaVacante() != null) concurso.setCategoriaVacante(blankToNull(update.categoriaVacante()));
         if (update.agrupamiento() != null) concurso.setAgrupamiento(blankToNull(update.agrupamiento()));

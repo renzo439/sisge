@@ -41,4 +41,10 @@ public class AdminUserController {
             @Valid @RequestBody UserDtos.GlobalRoleChange request) {
         return service.changeGlobalRole(usuarioId, request);
     }
+
+    @PutMapping("/{usuarioId}/password")
+    public UserDtos.PasswordReset resetPassword(@PathVariable Long usuarioId,
+            @Valid @RequestBody(required = false) UserDtos.PasswordChange request) {
+        return service.resetPassword(usuarioId, request == null ? new UserDtos.PasswordChange(null) : request);
+    }
 }

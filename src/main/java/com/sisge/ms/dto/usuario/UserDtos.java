@@ -26,10 +26,14 @@ public final class UserDtos {
 
     public record GlobalRoleChange(@Size(max = 100) String rol) {}
 
+    public record PasswordChange(@Size(max = 100) String password) {}
+
     public record MembershipRoleUpdated(Long usuarioId, String email, Long organizacionId,
             String organizacionNombre, String rol) {}
 
     public record GlobalRoleUpdated(Long usuarioId, String email, String rol) {}
+
+    public record PasswordReset(Long usuarioId, String username, String email, String password) {}
 
     public record Membership(Long usuarioId, String nombre, String apellido, String username, String email,
             String estado, String rol, Instant createdAt) {}
