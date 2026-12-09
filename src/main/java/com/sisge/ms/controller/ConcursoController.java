@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
-@RequestMapping("/api/concursos")
+@RequestMapping("/api/v1/concursos")
 @Tag(name = "Concursos")
 public class ConcursoController {
     private final ConcursoService service;

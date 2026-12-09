@@ -149,8 +149,10 @@ public class ConcursoService {
         if (file == null || file.isEmpty()) {
             throw ApiException.bad("File is empty");
         }
-        if (file.getOriginalFilename() == null || !file.getOriginalFilename().toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
-            throw ApiException.bad("Only .xlsx files are accepted");
+        String filename = file.getOriginalFilename();
+        String lower = filename == null ? "" : filename.toLowerCase(Locale.ROOT);
+        if (!lower.endsWith(".xlsx") && !lower.endsWith(".xls")) {
+            throw ApiException.bad("Only .xls or .xlsx files are accepted");
         }
     }
 

@@ -381,16 +381,16 @@ Los permisos requeridos son `PERSONAL_IMPORTAR`, `PERSONAL_REVISAR`, `PERSONAL_A
 
 ## Concursos / Vacantes
 
-El mÃ³dulo de concursos importa `Nominado_R.xlsx` (hoja `Hoja1`, tÃ­tulo en la fila 1 y encabezados en la fila 2) a la tabla `concursos`. Las filas donde `Escalafon` estÃ¡ vacÃ­o y `Num` tiene valor se interpretan como cabeceras de reparticiÃ³n y su cÃ³digo/nombre se propaga a las vacantes siguientes hasta una fila vacÃ­a o una nueva reparticiÃ³n.
+El mÃ³dulo de concursos importa `Nominado_R.xlsx` o `Nominado_R.xls` (formatos Excel `.xlsx` y `.xls`, hoja `Hoja1`, tÃ­tulo en la fila 1 y encabezados en la fila 2) a la tabla `concursos`. Las filas donde `Escalafon` estÃ¡ vacÃ­o y `Num` tiene valor se interpretan como cabeceras de reparticiÃ³n y su cÃ³digo/nombre se propaga a las vacantes siguientes hasta una fila vacÃ­a o una nueva reparticiÃ³n.
 
 La importaciÃ³n es idempotente: cada fila se identifica con una clave estable derivada de la reparticiÃ³n y los datos del cargo. Reimportar el Excel actualiza solo los campos base y conserva los datos extras cargados manualmente (`categoriaVacante`, `agrupamiento`, `unidadOrganizacionOrigen`, `categoriaSolicitada`, `ganador`, `cuilExtra`, `numeroExpediente`).
 
 ```text
 ```text
-POST  /api/concursos/importar-excel        multipart/form-data, parte file
-GET   /api/concursos?reparticion=&escalafon=&apellidoNombre=&q=&page=&size=
-GET   /api/concursos/{id}
-PATCH /api/concursos/{id}/datos-extras
+POST  /api/v1/concursos/importar-excel        multipart/form-data, parte file
+GET   /api/v1/concursos?reparticion=&escalafon=&apellidoNombre=&q=&page=&size=
+GET   /api/v1/concursos/{id}
+PATCH /api/v1/concursos/{id}/datos-extras
 ```
 
 `apellidoNombre` filtra de forma parcial por apellido y nombre (original y limpio). `q` busca de forma parcial por nombre limpio, apellido y nombre original, numero de expediente o estado. El nombre `VACANTE De ...` se normaliza a `nombreLimpio` y se marca con `esVacante`/`etiquetaVacante` para permitir busquedas sin escribir `VACANTE De`. El `PATCH` de datos extras es parcial: un campo omitido o `null` conserva su valor y una cadena vacia lo limpia.

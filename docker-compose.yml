@@ -16,7 +16,11 @@ services:
       retries: 12
       start_period: 15s
   app:
-    build: .
+    build:
+      context: .
+      args:
+        HTTP_PROXY: http://192.168.2.8:3128
+        HTTPS_PROXY: http://192.168.2.8:3128
     env_file: .env
     environment:
       DB_URL: jdbc:mysql://mysql:3306/sisge?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&rewriteBatchedStatements=true

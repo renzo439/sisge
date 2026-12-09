@@ -22,11 +22,11 @@ import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Lector de {@code Nominado_R.xlsx}.
+ * Lector de {@code Nominado_R.xlsx} / {@code Nominado_R.xls}.
  *
  * <p>El primer renglón contiene un título y el segundo los encabezados reales. Las filas donde
  * {@code Escalafon} está vacío y {@code Num} tiene valor son cabeceras de repartición: definen el
@@ -61,7 +61,7 @@ public class ConcursoExcelParser {
     }
 
     public ParseResult parse(InputStream input) {
-        try (Workbook workbook = new XSSFWorkbook(input)) {
+        try (Workbook workbook = WorkbookFactory.create(input)) {
             Sheet sheet = workbook.getSheet(SHEET_NAME);
             if (sheet == null && workbook.getNumberOfSheets() > 0) {
                 sheet = workbook.getSheetAt(0);
@@ -73,7 +73,7 @@ public class ConcursoExcelParser {
         } catch (ApiException exception) {
             throw exception;
         } catch (Exception exception) {
-            throw ApiException.bad("Unreadable .xlsx workbook");
+            throw ApiException.bad("Unreadable Excel workbook");
         }
     }
 

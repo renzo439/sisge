@@ -12,6 +12,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 
@@ -107,6 +109,21 @@ class ConcursoExcelParserTests {
         }
     }
 
+    @Test
+    void acceptsLegacyXlsWorkbook() throws Exception {
+        byte[] workbook = xlsWorkbook(List.of(
+                row("R1", "HOSPITAL CENTRAL"),
+                rowWith(0, "1", 1, "CARGO A", 2, "ENF", 3, "A1", 4, "ENFERMERO", 5, "PEREZ JUAN")
+        ));
+
+        ConcursoExcelParser.ParseResult result = parser.parse(new ByteArrayInputStream(workbook));
+
+        assertEquals(1, result.filas().size());
+        assertTrue(result.omitidas().isEmpty());
+        assertEquals("R1", result.filas().get(0).getReparticionCodigo());
+        assertEquals("PEREZ JUAN", result.filas().get(0).getNombreLimpio());
+    }
+
     private static Set<String> keys(ConcursoExcelParser.ParseResult result) {
         return result.filas().stream().map(Concurso::getClaveUnica).collect(Collectors.toSet());
     }
@@ -127,7 +144,19 @@ class ConcursoExcelParserTests {
     }
 
     private static byte[] workbook(List<String[]> rows) throws IOException {
-        try (XSSFWorkbook workbook = new XSSFWorkbook(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+        try (XSSFWorkbook workbook = new XSSFWorkbook()) {
+            return write(workbook, rows);
+        }
+    }
+
+    private static byte[] xlsWorkbook(List<String[]> rows) throws IOException {
+        try (HSSFWorkbook workbook = new HSSFWorkbook()) {
+            return write(workbook, rows);
+        }
+    }
+
+    private static byte[] write(Workbook workbook, List<String[]> rows) throws IOException {
+        try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             Sheet sheet = workbook.createSheet("Hoja1");
             sheet.createRow(0).createCell(0).setCellValue("NOMINADO R");
             Row header = sheet.createRow(1);

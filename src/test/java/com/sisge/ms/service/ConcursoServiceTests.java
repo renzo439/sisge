@@ -8,15 +8,22 @@ import com.sisge.ms.dto.concurso.ConcursoDtos;
 import com.sisge.ms.entity.Concurso;
 import com.sisge.ms.exception.ApiException;
 import com.sisge.ms.repository.ConcursoRepository;
+import com.sisge.ms.security.CurrentUser;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.multipart.MultipartFile;
 
 @ExtendWith(MockitoExtension.class)
@@ -25,6 +32,19 @@ class ConcursoServiceTests {
     private ConcursoRepository repository;
     @Mock
     private ConcursoExcelParser parser;
+
+    @BeforeEach
+    void authenticate() {
+        CurrentUser user = new CurrentUser(1L, "admin@example.com",
+                Set.of("CONCURSOS_VER", "CONCURSOS_IMPORTAR", "CONCURSOS_EDITAR"), Map.of(), true);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, List.of()));
+    }
+
+    @AfterEach
+    void clearContext() {
+        SecurityContextHolder.clearContext();
+    }
 
     @Test
     void insertsNewRowsFromExcel() throws Exception {
@@ -98,6 +118,17 @@ class ConcursoServiceTests {
                 () -> new ConcursoService(repository, parser).obtener(99L));
 
         assertEquals(HttpStatus.NOT_FOUND, exception.status());
+    }
+
+    @Test
+    void acceptsLegacyXlsUpload() throws Exception {
+        when(parser.parse(any())).thenReturn(new ConcursoExcelParser.ParseResult(List.of(), List.of()));
+
+        ConcursoDtos.ResumenImportacion result = new ConcursoService(repository, parser).importar(
+                new MockMultipartFile("file", "Nominado_R.xls", "application/vnd.ms-excel", new byte[]{1}));
+
+        assertEquals("Nominado_R.xls", result.archivoOrigen());
+        assertEquals(0, result.totalFilas());
     }
 
     private static MultipartFile file() {
