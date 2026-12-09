@@ -4,23 +4,26 @@ WORKDIR /workspace
 
 COPY pom.xml .
 
-RUN mvn -q \
-    -Dhttp.proxyHost=192.168.2.8 \
-    -Dhttp.proxyPort=3128 \
-    -Dhttps.proxyHost=192.168.2.8 \
-    -Dhttps.proxyPort=3128 \
-    -DskipTests \
-    dependency:go-offline || true
+RUN mkdir -p /root/.m2 && \
+    printf '%s\n' \
+    '<settings>' \
+    '  <proxies>' \
+    '    <proxy>' \
+    '      <id>corporate-proxy</id>' \
+    '      <active>true</active>' \
+    '      <protocol>http</protocol>' \
+    '      <host>192.168.2.8</host>' \
+    '      <port>3128</port>' \
+    '    </proxy>' \
+    '  </proxies>' \
+    '</settings>' \
+    > /root/.m2/settings.xml
+
+RUN mvn -q -DskipTests dependency:go-offline || true
 
 COPY src ./src
 
-RUN mvn -q \
-    -Dhttp.proxyHost=192.168.2.8 \
-    -Dhttp.proxyPort=3128 \
-    -Dhttps.proxyHost=192.168.2.8 \
-    -Dhttps.proxyPort=3128 \
-    -DskipTests \
-    package
+RUN mvn -q -DskipTests package
 
 FROM eclipse-temurin:17-jre
 
