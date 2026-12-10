@@ -5,11 +5,14 @@ import com.sisge.ms.service.ConcursoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.time.LocalDate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -47,6 +50,39 @@ public class ConcursoController {
     @Operation(summary = "Obtiene un concurso (requiere CONCURSOS_VER)")
     public ConcursoDtos.Concurso obtener(@PathVariable Long id) {
         return service.obtener(id);
+    }
+
+    @GetMapping(value = "/reporte/llamados", produces = MediaType.APPLICATION_PDF_VALUE)
+    @Operation(summary = "Reporte PDF de vacantes con llamado a concurso y filas filtradas (requiere CONCURSOS_VER)")
+    public ResponseEntity<byte[]> reporteLlamadosPdf(
+            @RequestParam(required = false) String reparticion,
+            @RequestParam(required = false) String escalafon,
+            @RequestParam(name = "apellidoNombre", required = false) String apellidoNombre,
+            @RequestParam(required = false) String q) {
+        byte[] pdf = service.reporteVacantesConLlamadoPdf(reparticion, escalafon, apellidoNombre, q);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"reporte-vacantes-llamado-concurso-" + LocalDate.now() + ".pdf\"")
+                .contentType(MediaType.APPLICATION_PDF)
+                .contentLength(pdf.length)
+                .body(pdf);
+    }
+
+    @GetMapping(value = "/reporte/llamados/excel", produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    @Operation(summary = "Reporte Excel de vacantes con llamado a concurso y filas filtradas (requiere CONCURSOS_VER)")
+    public ResponseEntity<byte[]> reporteLlamadosExcel(
+            @RequestParam(required = false) String reparticion,
+            @RequestParam(required = false) String escalafon,
+            @RequestParam(name = "apellidoNombre", required = false) String apellidoNombre,
+            @RequestParam(required = false) String q) {
+        byte[] excel = service.reporteVacantesConLlamadoExcel(reparticion, escalafon, apellidoNombre, q);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"reporte-vacantes-llamado-concurso-" + LocalDate.now() + ".xlsx\"")
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .contentLength(excel.length)
+                .body(excel);
     }
 
     @PatchMapping("/{id}/datos-extras")

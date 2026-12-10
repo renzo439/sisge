@@ -11,7 +11,7 @@ import java.time.LocalDate;
  * datos identificatorios del cargo, de modo que reimportar el Excel actualiza estos campos sin
  * duplicar filas.</p>
  *
- * <p>Los datos extras cargados manualmente ({@code categoriaVacante} a {@code numeroExpediente})
+ * <p>Los datos extras cargados manualmente ({@code categoriaVacante} a {@code tieneLlamadoConcurso})
  * viven en la misma tabla pero se actualizan únicamente desde el endpoint de datos extras. La
  * reimportación solo aplica {@link #aplicarBaseDesde(Concurso)}, por lo que nunca los pisa.</p>
  */
@@ -72,6 +72,10 @@ public class Concurso {
     @Column(length = 255) private String ganador;
     @Column(name = "cuil_extra", length = 20) private String cuilExtra;
     @Column(name = "numero_expediente", length = 100) private String numeroExpediente;
+    @Column(name = "numero_resolucion", length = 100) private String numeroResolucion;
+    @Column(name = "numero_acta", length = 100) private String numeroActa;
+    @Column(name = "fecha_llamado_concurso") private LocalDate fechaLlamadoConcurso;
+    @Column(name = "tiene_llamado_concurso", nullable = false) private boolean tieneLlamadoConcurso;
     @Column(name = "extras_actualizado_en") private Instant extrasActualizadoEn;
 
     @PrePersist
@@ -203,6 +207,14 @@ public class Concurso {
     public void setCuilExtra(String cuilExtra) { this.cuilExtra = cuilExtra; }
     public String getNumeroExpediente() { return numeroExpediente; }
     public void setNumeroExpediente(String numeroExpediente) { this.numeroExpediente = numeroExpediente; }
+    public String getNumeroResolucion() { return numeroResolucion; }
+    public void setNumeroResolucion(String numeroResolucion) { this.numeroResolucion = numeroResolucion; }
+    public String getNumeroActa() { return numeroActa; }
+    public void setNumeroActa(String numeroActa) { this.numeroActa = numeroActa; }
+    public LocalDate getFechaLlamadoConcurso() { return fechaLlamadoConcurso; }
+    public void setFechaLlamadoConcurso(LocalDate fechaLlamadoConcurso) { this.fechaLlamadoConcurso = fechaLlamadoConcurso; }
+    public boolean isTieneLlamadoConcurso() { return tieneLlamadoConcurso; }
+    public void setTieneLlamadoConcurso(boolean tieneLlamadoConcurso) { this.tieneLlamadoConcurso = tieneLlamadoConcurso; }
     public Instant getExtrasActualizadoEn() { return extrasActualizadoEn; }
     public void setExtrasActualizadoEn(Instant extrasActualizadoEn) { this.extrasActualizadoEn = extrasActualizadoEn; }
 }

@@ -81,6 +81,7 @@ docker compose up -d
     mysql -u root -p sisge < database\12-concursos.sql
     mysql -u root -p sisge < database\13-concursos-estado-amplio.sql
     mysql -u root -p sisge < database\14-concursos-permisos.sql
+    mysql -u root -p sisge < database\15-concursos-llamado.sql
    ```
 
 3. Para reemplazar algÃºn valor de `.env` solo durante la sesiÃ³n actual de PowerShell, defina las variables de entorno:
@@ -383,17 +384,18 @@ Los permisos requeridos son `PERSONAL_IMPORTAR`, `PERSONAL_REVISAR`, `PERSONAL_A
 
 El mÃ³dulo de concursos importa `Nominado_R.xlsx` o `Nominado_R.xls` (formatos Excel `.xlsx` y `.xls`, hoja `Hoja1`, tÃ­tulo en la fila 1 y encabezados en la fila 2) a la tabla `concursos`. Las filas donde `Escalafon` estÃ¡ vacÃ­o y `Num` tiene valor se interpretan como cabeceras de reparticiÃ³n y su cÃ³digo/nombre se propaga a las vacantes siguientes hasta una fila vacÃ­a o una nueva reparticiÃ³n.
 
-La importaciÃ³n es idempotente: cada fila se identifica con una clave estable derivada de la reparticiÃ³n y los datos del cargo. Reimportar el Excel actualiza solo los campos base y conserva los datos extras cargados manualmente (`categoriaVacante`, `agrupamiento`, `unidadOrganizacionOrigen`, `categoriaSolicitada`, `ganador`, `cuilExtra`, `numeroExpediente`).
+La importaciÃ³n es idempotente: cada fila se identifica con una clave estable derivada de la reparticiÃ³n y los datos del cargo. Reimportar el Excel actualiza solo los campos base y conserva los datos extras cargados manualmente (`categoriaVacante`, `agrupamiento`, `unidadOrganizacionOrigen`, `categoriaSolicitada`, `ganador`, `cuilExtra`, `numeroExpediente`, `numeroResolucion`, `numeroActa`, `fechaLlamadoConcurso`, `tieneLlamadoConcurso`).
 
-```text
 ```text
 POST  /api/v1/concursos/importar-excel        multipart/form-data, parte file
 GET   /api/v1/concursos?reparticion=&escalafon=&apellidoNombre=&q=&page=&size=
 GET   /api/v1/concursos/{id}
+GET   /api/v1/concursos/reporte/llamados?reparticion=&escalafon=&apellidoNombre=&q=         PDF
+GET   /api/v1/concursos/reporte/llamados/excel?reparticion=&escalafon=&apellidoNombre=&q=   Excel (.xlsx)
 PATCH /api/v1/concursos/{id}/datos-extras
 ```
 
-`apellidoNombre` filtra de forma parcial por apellido y nombre (original y limpio). `q` busca de forma parcial por nombre limpio, apellido y nombre original, numero de expediente o estado. El nombre `VACANTE De ...` se normaliza a `nombreLimpio` y se marca con `esVacante`/`etiquetaVacante` para permitir busquedas sin escribir `VACANTE De`. El `PATCH` de datos extras es parcial: un campo omitido o `null` conserva su valor y una cadena vacia lo limpia.
+`apellidoNombre` filtra de forma parcial por apellido y nombre (original y limpio). `q` busca de forma parcial por nombre limpio, apellido y nombre original, numero de expediente o estado. El nombre `VACANTE De ...` se normaliza a `nombreLimpio` y se marca con `esVacante`/`etiquetaVacante` para permitir busquedas sin escribir `VACANTE De`. El `PATCH` de datos extras es parcial: un campo omitido o `null` conserva su valor y una cadena vacia lo limpia. La fecha `fechaLlamadoConcurso` usa formato `yyyy-MM-dd` y una cadena vacia la limpia. `GET /api/v1/concursos/reporte/llamados` devuelve un PDF y `GET /api/v1/concursos/reporte/llamados/excel` un archivo `.xlsx` con el mismo criterio: incluye todas las vacantes con `tieneLlamadoConcurso = true` y, además, todas las filas que coincidan con los filtros opcionales `reparticion`, `escalafon`, `apellidoNombre` y `q` (aunque no tengan el tilde). Ambos llevan el encabezado «Subdirección Provincial de Capital Humano» y muestran los filtros aplicados. Columnas: Repartición, Escalafón, Categoría cargo, N° Resolución, N° Acta, Fecha llamado, N° Expediente, Apellido y nombre de la vacante, Categoría vacante, Categoría solicitada, Ganador, CUIL (usa `cuilExtra` y, si está vacío, el CUIL base).
 
 Permisos globales: `CONCURSOS_VER` (listar/ver), `CONCURSOS_IMPORTAR` (importar Excel) y `CONCURSOS_EDITAR` (editar datos extras). Se cargan en `database/14-concursos-permisos.sql` y se asignan a `ADMIN_GENERAL`.
 

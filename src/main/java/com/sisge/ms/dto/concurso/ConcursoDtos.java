@@ -29,6 +29,10 @@ public final class ConcursoDtos {
             String ganador,
             String cuilExtra,
             String numeroExpediente,
+            String numeroResolucion,
+            String numeroActa,
+            LocalDate fechaLlamadoConcurso,
+            boolean tieneLlamadoConcurso,
             Instant actualizadoEn) {}
 
     /** Registro completo (datos base del Excel + datos extras). */
@@ -80,5 +84,10 @@ public final class ConcursoDtos {
             @Size(max = 255) String categoriaSolicitada,
             @Size(max = 255) String ganador,
             @Size(max = 20) String cuilExtra,
-            @Size(max = 100) String numeroExpediente) {}
+            @Size(max = 100) String numeroExpediente,
+            @Size(max = 100) String numeroResolucion,
+            @Size(max = 100) String numeroActa,
+            /** Fecha en formato ISO {@code yyyy-MM-dd}; cadena vacía la limpia. */
+            @Size(max = 10) String fechaLlamadoConcurso,
+            Boolean tieneLlamadoConcurso) {}
 }
