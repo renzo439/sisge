@@ -121,6 +121,32 @@ class ConcursoServiceTests {
     }
 
     @Test
+    void allowsReadingWhenPermissionComesFromAnOrganization() {
+        CurrentUser user = new CurrentUser(2L, "mmonge@sisge.com", Set.of(),
+                Map.of(1L, Set.of("CONCURSOS_VER", "CONCURSOS_EDITAR", "CONCURSOS_IMPORTAR")), false);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, List.of()));
+        when(repository.findById(7L)).thenReturn(Optional.of(parsed("abc", "PEREZ JUAN")));
+
+        ConcursoDtos.Concurso result = new ConcursoService(repository, parser).obtener(7L);
+
+        assertEquals("PEREZ JUAN", result.apellidoYNombre());
+    }
+
+    @Test
+    void rejectsReadingWithoutConcursoPermission() {
+        CurrentUser user = new CurrentUser(2L, "mmonge@sisge.com", Set.of(),
+                Map.of(1L, Set.of("REEMPLAZANTES_VER")), false);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, List.of()));
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> new ConcursoService(repository, parser).obtener(7L));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.status());
+    }
+
+    @Test
     void acceptsLegacyXlsUpload() throws Exception {
         when(parser.parse(any())).thenReturn(new ConcursoExcelParser.ParseResult(List.of(), List.of()));
 

@@ -53,6 +53,16 @@ public record CurrentUser(
         }
     }
 
+    /**
+     * Exige el permiso sin importar dónde esté asignado: rol global o rol de alguna
+     * de las organizaciones activas del usuario.
+     */
+    public void requirePermission(String permission) {
+        if (!permissions().contains(permission)) {
+            throw ApiException.forbidden("Missing permission: " + permission);
+        }
+    }
+
     public void requireForOrganization(Long organizationId, String permission) {
         if (global) {
             requireGlobal(permission);
