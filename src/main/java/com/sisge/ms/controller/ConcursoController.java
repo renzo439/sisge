@@ -32,6 +32,12 @@ public class ConcursoController {
         return service.importar(file);
     }
 
+    @GetMapping("/importaciones/ultima")
+    @Operation(summary = "Última importación de concursos (requiere CONCURSOS_IMPORTAR)")
+    public ConcursoDtos.UltimaImportacion ultimaImportacion() {
+        return service.ultimaImportacion().orElse(null);
+    }
+
     @GetMapping
     @Operation(summary = "Lista concursos (requiere CONCURSOS_VER)")
     public Page<ConcursoDtos.Concurso> listar(

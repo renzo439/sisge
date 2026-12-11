@@ -12,7 +12,9 @@ import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import com.sisge.ms.dto.concurso.ConcursoDtos;
 import com.sisge.ms.entity.Concurso;
+import com.sisge.ms.entity.ConcursoImportacion;
 import com.sisge.ms.exception.ApiException;
+import com.sisge.ms.repository.ConcursoImportacionRepository;
 import com.sisge.ms.repository.ConcursoRepository;
 import com.sisge.ms.security.CurrentUser;
 import java.awt.Color;
@@ -29,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -54,11 +57,14 @@ public class ConcursoService {
     private static final String REPORT_HEADER = "Subdirección Provincial de Capital Humano";
 
     private final ConcursoRepository concursos;
+    private final ConcursoImportacionRepository importaciones;
     private final ConcursoExcelParser parser;
 
-    public ConcursoService(ConcursoRepository concursos, ConcursoExcelParser parser) {
+    public ConcursoService(ConcursoRepository concursos, ConcursoExcelParser parser,
+            ConcursoImportacionRepository importaciones) {
         this.concursos = concursos;
         this.parser = parser;
+        this.importaciones = importaciones;
     }
 
     /**
@@ -67,7 +73,8 @@ public class ConcursoService {
      */
     @Transactional
     public ConcursoDtos.ResumenImportacion importar(MultipartFile file) {
-        CurrentUser.get().requirePermission("CONCURSOS_IMPORTAR");
+        CurrentUser user = CurrentUser.get();
+        user.requirePermission("CONCURSOS_IMPORTAR");
         validateUpload(file);
         ConcursoExcelParser.ParseResult parsed;
         try {
@@ -98,10 +105,53 @@ public class ConcursoService {
         List<ConcursoDtos.FilaOmitida> omitidas = parsed.omitidas().stream()
                 .map(row -> new ConcursoDtos.FilaOmitida(row.fila(), row.motivo()))
                 .toList();
+        int totalFilas = filas.size() + omitidas.size();
+        registrarImportacion(file.getOriginalFilename(), now, user, parsed.metadata(),
+                totalFilas, insertados, actualizados, omitidas.size());
         return new ConcursoDtos.ResumenImportacion(
                 file.getOriginalFilename(), now,
-                filas.size() + omitidas.size(),
+                parsed.metadata().modificadoEn(), parsed.metadata().modificadoPor(),
+                totalFilas,
                 insertados, actualizados, omitidas.size(), omitidas);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<ConcursoDtos.UltimaImportacion> ultimaImportacion() {
+        CurrentUser.get().requirePermission("CONCURSOS_IMPORTAR");
+        return importaciones.findFirstByOrderByFechaImportacionDescIdDesc().map(this::toDto);
+    }
+
+    private void registrarImportacion(String archivo, Instant fecha, CurrentUser user,
+            ConcursoExcelParser.ArchivoMetadata metadata, int totalFilas, int insertados,
+            int actualizados, int omitidos) {
+        ConcursoImportacion importacion = new ConcursoImportacion();
+        importacion.setArchivoOrigen(archivo);
+        importacion.setFechaImportacion(fecha);
+        importacion.setUsuarioId(user.id());
+        importacion.setUsuarioNombre(nombreUsuario(user));
+        importacion.setArchivoModificadoEn(metadata.modificadoEn());
+        importacion.setArchivoModificadoPor(metadata.modificadoPor());
+        importacion.setTotalFilas(totalFilas);
+        importacion.setInsertados(insertados);
+        importacion.setActualizados(actualizados);
+        importacion.setOmitidos(omitidos);
+        importaciones.save(importacion);
+    }
+
+    private static String nombreUsuario(CurrentUser user) {
+        String nombre = ((user.nombre() == null ? "" : user.nombre().trim()) + " "
+                + (user.apellido() == null ? "" : user.apellido().trim())).trim();
+        if (!nombre.isEmpty()) return nombre;
+        if (hasText(user.username())) return user.username().trim();
+        return user.email();
+    }
+
+    private ConcursoDtos.UltimaImportacion toDto(ConcursoImportacion importacion) {
+        return new ConcursoDtos.UltimaImportacion(
+                importacion.getId(), importacion.getArchivoOrigen(), importacion.getFechaImportacion(),
+                importacion.getUsuarioNombre(), importacion.getArchivoModificadoEn(),
+                importacion.getArchivoModificadoPor(), importacion.getTotalFilas(),
+                importacion.getInsertados(), importacion.getActualizados(), importacion.getOmitidos());
     }
 
     @Transactional(readOnly = true)

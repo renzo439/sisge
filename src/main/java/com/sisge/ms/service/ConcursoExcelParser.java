@@ -6,15 +6,20 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.text.Normalizer;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.apache.poi.hpsf.SummaryInformation;
+import org.apache.poi.hssf.usermodel.HSSFWorkbook;
+import org.apache.poi.ooxml.POIXMLProperties;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -23,6 +28,7 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Component;
 
 /**
@@ -57,7 +63,15 @@ public class ConcursoExcelParser {
     public record FilaOmitida(int fila, String motivo) {
     }
 
-    public record ParseResult(List<Concurso> filas, List<FilaOmitida> omitidas) {
+    /** Metadatos que el propio archivo Excel guarda sobre su última actualización. */
+    public record ArchivoMetadata(String modificadoPor, Instant modificadoEn) {
+        public static final ArchivoMetadata VACIO = new ArchivoMetadata(null, null);
+    }
+
+    public record ParseResult(List<Concurso> filas, List<FilaOmitida> omitidas, ArchivoMetadata metadata) {
+        public ParseResult(List<Concurso> filas, List<FilaOmitida> omitidas) {
+            this(filas, omitidas, ArchivoMetadata.VACIO);
+        }
     }
 
     public ParseResult parse(InputStream input) {
@@ -69,7 +83,7 @@ public class ConcursoExcelParser {
             if (sheet == null || sheet.getPhysicalNumberOfRows() == 0) {
                 throw ApiException.bad("The workbook is empty");
             }
-            return read(sheet);
+            return read(sheet, metadata(workbook));
         } catch (ApiException exception) {
             throw exception;
         } catch (Exception exception) {
@@ -77,7 +91,31 @@ public class ConcursoExcelParser {
         }
     }
 
-    private ParseResult read(Sheet sheet) {
+    private static ArchivoMetadata metadata(Workbook workbook) {
+        if (workbook instanceof XSSFWorkbook xssf) {
+            POIXMLProperties.CoreProperties core = xssf.getProperties().getCoreProperties();
+            return new ArchivoMetadata(textOrNull(core.getLastModifiedByUser()), instant(core.getModified()));
+        }
+        if (workbook instanceof HSSFWorkbook hssf) {
+            SummaryInformation summary = hssf.getSummaryInformation();
+            return summary == null
+                    ? ArchivoMetadata.VACIO
+                    : new ArchivoMetadata(textOrNull(summary.getLastAuthor()), instant(summary.getLastSaveDateTime()));
+        }
+        return ArchivoMetadata.VACIO;
+    }
+
+    private static String textOrNull(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private static Instant instant(Date value) {
+        return value == null ? null : value.toInstant();
+    }
+
+    private ParseResult read(Sheet sheet, ArchivoMetadata metadata) {
         int headerIndex = detectHeaderRow(sheet);
         Map<String, Integer> columns = mapHeader(sheet.getRow(headerIndex));
         validateHeaders(columns);
@@ -124,7 +162,7 @@ public class ConcursoExcelParser {
         if (filas.isEmpty()) {
             throw ApiException.bad("The workbook has no data rows");
         }
-        return new ParseResult(filas, omitidas);
+        return new ParseResult(filas, omitidas, metadata);
     }
 
     private Concurso build(Row row, Map<String, Integer> columns, int sourceRow) {

@@ -6,10 +6,13 @@ import static org.mockito.Mockito.*;
 
 import com.sisge.ms.dto.concurso.ConcursoDtos;
 import com.sisge.ms.entity.Concurso;
+import com.sisge.ms.entity.ConcursoImportacion;
 import com.sisge.ms.exception.ApiException;
+import com.sisge.ms.repository.ConcursoImportacionRepository;
 import com.sisge.ms.repository.ConcursoRepository;
 import com.sisge.ms.security.CurrentUser;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Sort;
@@ -33,6 +37,8 @@ import org.springframework.web.multipart.MultipartFile;
 class ConcursoServiceTests {
     @Mock
     private ConcursoRepository repository;
+    @Mock
+    private ConcursoImportacionRepository importaciones;
     @Mock
     private ConcursoExcelParser parser;
 
@@ -52,17 +58,58 @@ class ConcursoServiceTests {
     @Test
     void insertsNewRowsFromExcel() throws Exception {
         Concurso parsed = parsed("abc", "PEREZ JUAN");
-        when(parser.parse(any())).thenReturn(new ConcursoExcelParser.ParseResult(List.of(parsed), List.of()));
+        when(parser.parse(any())).thenReturn(new ConcursoExcelParser.ParseResult(List.of(parsed), List.of(),
+                new ConcursoExcelParser.ArchivoMetadata("Oficina de Concursos", Instant.parse("2026-01-02T03:04:05Z"))));
         when(repository.findByClaveUnicaIn(any())).thenReturn(List.of());
         when(repository.save(any(Concurso.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ConcursoDtos.ResumenImportacion result = new ConcursoService(repository, parser).importar(file());
+        ConcursoDtos.ResumenImportacion result = new ConcursoService(repository, parser, importaciones).importar(file());
 
         assertEquals(1, result.totalFilas());
         assertEquals(1, result.insertados());
         assertEquals(0, result.actualizados());
         assertEquals(0, result.omitidos());
+        assertEquals("Oficina de Concursos", result.archivoModificadoPor());
+        assertEquals(Instant.parse("2026-01-02T03:04:05Z"), result.archivoModificadoEn());
         verify(repository).save(parsed);
+
+        ArgumentCaptor<ConcursoImportacion> captor = ArgumentCaptor.forClass(ConcursoImportacion.class);
+        verify(importaciones).save(captor.capture());
+        ConcursoImportacion importacion = captor.getValue();
+        assertEquals("admin@example.com", importacion.getUsuarioNombre());
+        assertEquals(1L, importacion.getUsuarioId());
+        assertEquals("Nominado_R.xlsx", importacion.getArchivoOrigen());
+        assertEquals(1, importacion.getTotalFilas());
+        assertEquals(1, importacion.getInsertados());
+        assertEquals("Oficina de Concursos", importacion.getArchivoModificadoPor());
+        assertEquals(Instant.parse("2026-01-02T03:04:05Z"), importacion.getArchivoModificadoEn());
+    }
+
+    @Test
+    void returnsLastImportSummary() {
+        ConcursoImportacion importacion = new ConcursoImportacion();
+        importacion.setArchivoOrigen("Nominado_R.xlsx");
+        importacion.setFechaImportacion(Instant.parse("2026-01-03T10:00:00Z"));
+        importacion.setUsuarioNombre("Ana Pérez");
+        importacion.setArchivoModificadoPor("Oficina de Concursos");
+        importacion.setArchivoModificadoEn(Instant.parse("2026-01-02T03:04:05Z"));
+        importacion.setTotalFilas(10);
+        importacion.setInsertados(7);
+        importacion.setActualizados(2);
+        importacion.setOmitidos(1);
+        when(importaciones.findFirstByOrderByFechaImportacionDescIdDesc()).thenReturn(Optional.of(importacion));
+
+        ConcursoDtos.UltimaImportacion result = new ConcursoService(repository, parser, importaciones)
+                .ultimaImportacion().orElseThrow();
+
+        assertEquals("Nominado_R.xlsx", result.archivoOrigen());
+        assertEquals(Instant.parse("2026-01-03T10:00:00Z"), result.fecha());
+        assertEquals("Ana Pérez", result.usuario());
+        assertEquals("Oficina de Concursos", result.archivoModificadoPor());
+        assertEquals(10, result.totalFilas());
+        assertEquals(7, result.insertados());
+        assertEquals(2, result.actualizados());
+        assertEquals(1, result.omitidos());
     }
 
     @Test
@@ -84,7 +131,7 @@ class ConcursoServiceTests {
         when(parser.parse(any())).thenReturn(new ConcursoExcelParser.ParseResult(List.of(incoming), List.of()));
         when(repository.findByClaveUnicaIn(any())).thenReturn(List.of(existing));
 
-        ConcursoDtos.ResumenImportacion result = new ConcursoService(repository, parser).importar(file());
+        ConcursoDtos.ResumenImportacion result = new ConcursoService(repository, parser, importaciones).importar(file());
 
         assertEquals(0, result.insertados());
         assertEquals(1, result.actualizados());
@@ -107,7 +154,7 @@ class ConcursoServiceTests {
         when(repository.findById(7L)).thenReturn(Optional.of(existing));
         when(repository.save(any(Concurso.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ConcursoDtos.Concurso result = new ConcursoService(repository, parser).actualizarExtras(7L,
+        ConcursoDtos.Concurso result = new ConcursoService(repository, parser, importaciones).actualizarExtras(7L,
                 new ConcursoDtos.ExtrasUpdate("CAT-VAC", "AGR", "ORIGEN", "CAT-SOL", "GANADOR", "20123456789", "45-2026-1",
                         "RES-2026-45", "ACTA-12", "2026-03-15", true));
 
@@ -135,7 +182,7 @@ class ConcursoServiceTests {
         when(repository.findById(7L)).thenReturn(Optional.of(existing));
         when(repository.save(any(Concurso.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ConcursoDtos.Concurso result = new ConcursoService(repository, parser).actualizarExtras(7L,
+        ConcursoDtos.Concurso result = new ConcursoService(repository, parser, importaciones).actualizarExtras(7L,
                 new ConcursoDtos.ExtrasUpdate(null, null, null, null, null, null, null,
                         null, null, "", false));
 
@@ -149,7 +196,7 @@ class ConcursoServiceTests {
         when(repository.findById(7L)).thenReturn(Optional.of(parsed("abc", "PEREZ JUAN")));
 
         ApiException exception = assertThrows(ApiException.class,
-                () -> new ConcursoService(repository, parser).actualizarExtras(7L,
+                () -> new ConcursoService(repository, parser, importaciones).actualizarExtras(7L,
                         new ConcursoDtos.ExtrasUpdate(null, null, null, null, null, null, null,
                                 null, null, "2026-02-31", null)));
 
@@ -165,7 +212,7 @@ class ConcursoServiceTests {
         row.setTieneLlamadoConcurso(true);
         when(repository.findAll(any(Specification.class), any(Sort.class))).thenReturn(List.of(row));
 
-        byte[] pdf = new ConcursoService(repository, parser)
+        byte[] pdf = new ConcursoService(repository, parser, importaciones)
                 .reporteVacantesConLlamadoPdf(null, null, null, null);
 
         assertEquals("%PDF-", new String(pdf, 0, 5, StandardCharsets.US_ASCII));
@@ -180,7 +227,7 @@ class ConcursoServiceTests {
         Concurso filtered = parsed("def", "VACANTE De GOMEZ ANA");
         when(repository.findAll(any(Specification.class), any(Sort.class))).thenReturn(List.of(called, filtered));
 
-        byte[] pdf = new ConcursoService(repository, parser)
+        byte[] pdf = new ConcursoService(repository, parser, importaciones)
                 .reporteVacantesConLlamadoPdf("HOSPITAL CENTRAL", null, null, null);
 
         assertEquals("%PDF-", new String(pdf, 0, 5, StandardCharsets.US_ASCII));
@@ -192,7 +239,7 @@ class ConcursoServiceTests {
     void generatesPdfEvenWhenThereAreNoCalledVacancies() {
         when(repository.findAll(any(Specification.class), any(Sort.class))).thenReturn(List.of());
 
-        byte[] pdf = new ConcursoService(repository, parser)
+        byte[] pdf = new ConcursoService(repository, parser, importaciones)
                 .reporteVacantesConLlamadoPdf(null, null, null, null);
 
         assertEquals("%PDF-", new String(pdf, 0, 5, StandardCharsets.US_ASCII));
@@ -213,7 +260,7 @@ class ConcursoServiceTests {
         row.setTieneLlamadoConcurso(true);
         when(repository.findAll(any(Specification.class), any(Sort.class))).thenReturn(List.of(row));
 
-        byte[] excel = new ConcursoService(repository, parser)
+        byte[] excel = new ConcursoService(repository, parser, importaciones)
                 .reporteVacantesConLlamadoExcel(null, null, null, null);
 
         assertTrue(excel.length > 0);
@@ -252,7 +299,7 @@ class ConcursoServiceTests {
                 new UsernamePasswordAuthenticationToken(user, null, List.of()));
 
         ApiException exception = assertThrows(ApiException.class,
-                () -> new ConcursoService(repository, parser).reporteVacantesConLlamadoPdf(null, null, null, null));
+                () -> new ConcursoService(repository, parser, importaciones).reporteVacantesConLlamadoPdf(null, null, null, null));
 
         assertEquals(HttpStatus.FORBIDDEN, exception.status());
     }
@@ -262,7 +309,7 @@ class ConcursoServiceTests {
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
         ApiException exception = assertThrows(ApiException.class,
-                () -> new ConcursoService(repository, parser).obtener(99L));
+                () -> new ConcursoService(repository, parser, importaciones).obtener(99L));
 
         assertEquals(HttpStatus.NOT_FOUND, exception.status());
     }
@@ -275,7 +322,7 @@ class ConcursoServiceTests {
                 new UsernamePasswordAuthenticationToken(user, null, List.of()));
         when(repository.findById(7L)).thenReturn(Optional.of(parsed("abc", "PEREZ JUAN")));
 
-        ConcursoDtos.Concurso result = new ConcursoService(repository, parser).obtener(7L);
+        ConcursoDtos.Concurso result = new ConcursoService(repository, parser, importaciones).obtener(7L);
 
         assertEquals("PEREZ JUAN", result.apellidoYNombre());
     }
@@ -288,7 +335,7 @@ class ConcursoServiceTests {
                 new UsernamePasswordAuthenticationToken(user, null, List.of()));
 
         ApiException exception = assertThrows(ApiException.class,
-                () -> new ConcursoService(repository, parser).obtener(7L));
+                () -> new ConcursoService(repository, parser, importaciones).obtener(7L));
 
         assertEquals(HttpStatus.FORBIDDEN, exception.status());
     }
@@ -297,7 +344,7 @@ class ConcursoServiceTests {
     void acceptsLegacyXlsUpload() throws Exception {
         when(parser.parse(any())).thenReturn(new ConcursoExcelParser.ParseResult(List.of(), List.of()));
 
-        ConcursoDtos.ResumenImportacion result = new ConcursoService(repository, parser).importar(
+        ConcursoDtos.ResumenImportacion result = new ConcursoService(repository, parser, importaciones).importar(
                 new MockMultipartFile("file", "Nominado_R.xls", "application/vnd.ms-excel", new byte[]{1}));
 
         assertEquals("Nominado_R.xls", result.archivoOrigen());

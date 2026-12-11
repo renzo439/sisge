@@ -12,11 +12,26 @@ public final class ConcursoDtos {
     public record ResumenImportacion(
             String archivoOrigen,
             Instant fecha,
+            Instant archivoModificadoEn,
+            String archivoModificadoPor,
             int totalFilas,
             int insertados,
             int actualizados,
             int omitidos,
             List<FilaOmitida> errores) {}
+
+    /** Última importación registrada, para mostrarla al abrir el módulo. */
+    public record UltimaImportacion(
+            Long id,
+            String archivoOrigen,
+            Instant fecha,
+            String usuario,
+            Instant archivoModificadoEn,
+            String archivoModificadoPor,
+            int totalFilas,
+            int insertados,
+            int actualizados,
+            int omitidos) {}
 
     public record FilaOmitida(int fila, String motivo) {}
 

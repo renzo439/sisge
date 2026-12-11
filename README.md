@@ -82,6 +82,7 @@ docker compose up -d
     mysql -u root -p sisge < database\13-concursos-estado-amplio.sql
     mysql -u root -p sisge < database\14-concursos-permisos.sql
     mysql -u root -p sisge < database\15-concursos-llamado.sql
+    mysql -u root -p sisge < database\16-concursos-importaciones.sql
    ```
 
 3. Para reemplazar algÃºn valor de `.env` solo durante la sesiÃ³n actual de PowerShell, defina las variables de entorno:
@@ -386,8 +387,13 @@ El mÃ³dulo de concursos importa `Nominado_R.xlsx` o `Nominado_R.xls` (formatos
 
 La importaciÃ³n es idempotente: cada fila se identifica con una clave estable derivada de la reparticiÃ³n y los datos del cargo. Reimportar el Excel actualiza solo los campos base y conserva los datos extras cargados manualmente (`categoriaVacante`, `agrupamiento`, `unidadOrganizacionOrigen`, `categoriaSolicitada`, `ganador`, `cuilExtra`, `numeroExpediente`, `numeroResolucion`, `numeroActa`, `fechaLlamadoConcurso`, `tieneLlamadoConcurso`).
 
+El resumen de importaciÃ³n incluye `archivoModificadoEn` y `archivoModificadoPor`: la fecha y el Ãºltimo autor guardados por Excel dentro del archivo (`.xlsx`: propiedades principales; `.xls`: informaciÃ³n de resumen). Si el archivo no informa esos datos, ambos campos quedan en `null`.
+
+Cada importación se registra en `concursos_importaciones` con el archivo, la fecha, el usuario de SISGE que la ejecutó y los metadatos del Excel. `GET /api/v1/concursos/importaciones/ultima` devuelve esa Ãºltima carga (requiere `CONCURSOS_IMPORTAR`) y el frontend la muestra al abrir la pestaña Migración.
+
 ```text
 POST  /api/v1/concursos/importar-excel        multipart/form-data, parte file
+GET   /api/v1/concursos/importaciones/ultima  última importación registrada
 GET   /api/v1/concursos?reparticion=&escalafon=&apellidoNombre=&q=&page=&size=
 GET   /api/v1/concursos/{id}
 GET   /api/v1/concursos/reporte/llamados?reparticion=&escalafon=&apellidoNombre=&q=         PDF

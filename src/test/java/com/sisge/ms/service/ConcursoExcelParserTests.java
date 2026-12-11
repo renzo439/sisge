@@ -6,7 +6,9 @@ import com.sisge.ms.entity.Concurso;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Date;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -122,6 +124,38 @@ class ConcursoExcelParserTests {
         assertTrue(result.omitidas().isEmpty());
         assertEquals("R1", result.filas().get(0).getReparticionCodigo());
         assertEquals("PEREZ JUAN", result.filas().get(0).getNombreLimpio());
+    }
+
+    @Test
+    void readsLastUpdateMetadataFromXlsx() throws Exception {
+        try (XSSFWorkbook workbook = new XSSFWorkbook()) {
+            workbook.getProperties().getCoreProperties().setLastModifiedByUser("Oficina de Concursos");
+            workbook.getProperties().getCoreProperties().setModified(
+                    java.util.Optional.of(Date.from(Instant.parse("2026-01-02T03:04:05Z"))));
+
+            ConcursoExcelParser.ParseResult result = parser.parse(new ByteArrayInputStream(write(workbook, List.of(
+                    row("R1", "HOSPITAL CENTRAL"),
+                    rowWith(0, "1", 1, "CARGO A", 2, "ENF", 3, "A1", 4, "ENFERMERO", 5, "PEREZ JUAN")))));
+
+            assertEquals("Oficina de Concursos", result.metadata().modificadoPor());
+            assertEquals(Instant.parse("2026-01-02T03:04:05Z"), result.metadata().modificadoEn());
+        }
+    }
+
+    @Test
+    void readsLastUpdateMetadataFromLegacyXls() throws Exception {
+        try (HSSFWorkbook workbook = new HSSFWorkbook()) {
+            workbook.createInformationProperties();
+            workbook.getSummaryInformation().setLastAuthor("Oficina de Concursos");
+            workbook.getSummaryInformation().setLastSaveDateTime(Date.from(Instant.parse("2026-01-02T03:04:05Z")));
+
+            ConcursoExcelParser.ParseResult result = parser.parse(new ByteArrayInputStream(write(workbook, List.of(
+                    row("R1", "HOSPITAL CENTRAL"),
+                    rowWith(0, "1", 1, "CARGO A", 2, "ENF", 3, "A1", 4, "ENFERMERO", 5, "PEREZ JUAN")))));
+
+            assertEquals("Oficina de Concursos", result.metadata().modificadoPor());
+            assertEquals(Instant.parse("2026-01-02T03:04:05Z"), result.metadata().modificadoEn());
+        }
     }
 
     private static Set<String> keys(ConcursoExcelParser.ParseResult result) {
